@@ -35,9 +35,15 @@ h1{font-size:clamp(42px,10vw,76px);letter-spacing:8px;color:#5cffad;text-shadow:
 #message{position:fixed;left:0;right:0;top:42%;text-align:center;font-size:30px;font-weight:bold;color:#8dffc2;text-shadow:0 0 20px #00ff88;z-index:4;pointer-events:none;display:none}
 #damage{position:fixed;inset:0;border:0 solid #ff2525;z-index:1;pointer-events:none}
 #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;color:#a8c5b7;font-size:11px;pointer-events:none}
+#soundPanel{position:fixed;right:12px;top:12px;z-index:8;display:flex;align-items:center;gap:7px;background:#06130eea;border:1px solid #34785b;border-radius:9px;padding:7px 9px}
+#soundToggle{border:1px solid #65ffb3;background:#102c21;color:#aaffd0;border-radius:6px;padding:8px;font-size:11px;font-weight:bold}
+#volume{width:75px;accent-color:#37ed8a}
+#soundLabel{font-size:10px;color:#b6d4c4}
+@media(max-width:420px){#volume{width:55px}#soundPanel{top:8px;right:8px;padding:5px}}
 </style>
 </head>
 <body>
+
 <div id="menu">
 <h1>DOOMVERSE</h1>
 <div class="sub">THE MULTIVERSE IS COLLAPSING</div>
@@ -49,6 +55,12 @@ h1{font-size:clamp(42px,10vw,76px);letter-spacing:8px;color:#5cffad;text-shadow:
 </div>
 <button id="start">ENTER THE BREACH</button>
 <p style="color:#91aa9d;font-size:12px;margin-top:25px">YOUR REALITY. YOUR FIGHT.</p>
+</div>
+
+<div id="soundPanel">
+<button id="soundToggle">SOUND: ON</button>
+<span id="soundLabel">VOL</span>
+<input id="volume" type="range" min="0" max="100" value="55" aria-label="Sound volume">
 </div>
 
 <div id="hud">
@@ -85,7 +97,205 @@ let selected="VOLTAR",running=false,scene,camera,renderer,player;
 let enemies=[],effects=[],keys={},kills=0,boss=null;
 let health=100,lastAttack=0,lastSpecial=0,shieldUntil=0;
 let joy={x:0,y:0},clock=new THREE.Clock(),messageTimer=0;
-let shake=0,attackAnimation=0,playerBaseRotation=0;
+let shake=0,attackAnimation=0,stepTimer=0;
+
+/* --------------------------------------------------
+   DOOMVERSE AUDIO ENGINE
+   Original sounds synthesized with Web Audio.
+-------------------------------------------------- */
+let audioCtx=null,masterGain=null;
+let soundEnabled=true,volumeLevel=.55;
+let ambienceNodes=[];
+
+function initAudio(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ if(!audioCtx){
+  audioCtx=new AC();
+  masterGain=audioCtx.createGain();
+  masterGain.gain.value=volumeLevel;
+  masterGain.connect(audioCtx.destination);
+ }
+ if(audioCtx.state==="suspended")audioCtx.resume();
+ updateAudioVolume();
+}
+
+function updateAudioVolume(){
+ if(!masterGain)return;
+ masterGain.gain.setTargetAtTime(
+  soundEnabled?volumeLevel:0,
+  audioCtx.currentTime,.04
+ );
+}
+
+function tone(freq,duration,type="sine",gain=.12,slide=0,delay=0){
+ if(!audioCtx||!soundEnabled)return;
+ const now=audioCtx.currentTime+delay;
+ const osc=audioCtx.createOscillator();
+ const amp=audioCtx.createGain();
+ osc.type=type;
+ osc.frequency.setValueAtTime(Math.max(20,freq),now);
+ if(slide!==0){
+  osc.frequency.exponentialRampToValueAtTime(
+   Math.max(20,freq+slide),now+duration
+  );
+ }
+ amp.gain.setValueAtTime(.001,now);
+ amp.gain.linearRampToValueAtTime(gain,now+.012);
+ amp.gain.exponentialRampToValueAtTime(.001,now+duration);
+ osc.connect(amp);
+ amp.connect(masterGain);
+ osc.start(now);
+ osc.stop(now+duration+.03);
+}
+
+function noiseBurst(duration=.2,gain=.12,frequency=1000,delay=0){
+ if(!audioCtx||!soundEnabled)return;
+ const now=audioCtx.currentTime+delay;
+ const length=Math.max(1,Math.floor(audioCtx.sampleRate*duration));
+ const buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate);
+ const data=buffer.getChannelData(0);
+ for(let i=0;i<length;i++){
+  data[i]=(Math.random()*2-1)*(1-i/length);
+ }
+ const source=audioCtx.createBufferSource();
+ const filter=audioCtx.createBiquadFilter();
+ const amp=audioCtx.createGain();
+ source.buffer=buffer;
+ filter.type="lowpass";
+ filter.frequency.setValueAtTime(frequency,now);
+ amp.gain.setValueAtTime(gain,now);
+ amp.gain.exponentialRampToValueAtTime(.001,now+duration);
+ source.connect(filter);
+ filter.connect(amp);
+ amp.connect(masterGain);
+ source.start(now);
+ source.stop(now+duration);
+}
+
+function startAmbience(){
+ if(!audioCtx||!soundEnabled||ambienceNodes.length)return;
+ const now=audioCtx.currentTime;
+ [55,82.4].forEach((frequency,index)=>{
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  const filter=audioCtx.createBiquadFilter();
+  osc.type=index===0?"sine":"triangle";
+  osc.frequency.value=frequency;
+  filter.type="lowpass";
+  filter.frequency.value=180;
+  gain.gain.value=index===0?.025:.012;
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(masterGain);
+  osc.start();
+  ambienceNodes.push({osc,gain});
+ });
+}
+
+function stopAmbience(){
+ if(!audioCtx)return;
+ ambienceNodes.forEach(node=>{
+  node.gain.gain.setTargetAtTime(0,audioCtx.currentTime,.15);
+  node.osc.stop(audioCtx.currentTime+.7);
+ });
+ ambienceNodes=[];
+}
+
+function soundPortal(){
+ tone(48,1.4,"sawtooth",.09,-25);
+ tone(110,1.1,"sine",.07,-45,.05);
+ noiseBurst(.9,.08,500);
+ tone(440,.7,"sine",.045,180,.25);
+}
+
+function soundAttack(){
+ tone(180,.16,"sawtooth",.10,420);
+ noiseBurst(.12,.07,1800);
+}
+
+function soundHit(){
+ tone(105,.13,"square",.11,-55);
+ noiseBurst(.11,.10,900);
+}
+
+function soundEnemyDown(){
+ tone(260,.22,"triangle",.10,-170);
+ tone(520,.25,"sine",.07,-260,.08);
+ noiseBurst(.2,.07,650);
+}
+
+function soundPlayerDamage(){
+ tone(95,.3,"sawtooth",.15,-55);
+ noiseBurst(.22,.10,450);
+}
+
+function soundEnemyAttack(){
+ tone(130,.18,"square",.07,-60);
+ noiseBurst(.12,.055,700);
+}
+
+function soundFootstep(){
+ noiseBurst(.055,.025,260);
+ tone(65,.06,"sine",.025,-15);
+}
+
+function soundVoltar(){
+ tone(160,.35,"sawtooth",.12,950);
+ tone(420,.4,"triangle",.09,850,.05);
+ noiseBurst(.35,.10,2600);
+}
+
+function soundNyra(){
+ tone(420,.5,"sine",.12,-340);
+ tone(210,.55,"triangle",.08,-150,.08);
+ noiseBurst(.35,.09,700);
+}
+
+function soundAegis(){
+ tone(180,.5,"sine",.12,480);
+ tone(360,.65,"triangle",.08,220,.08);
+ tone(720,.4,"sine",.045,-100,.16);
+}
+
+function soundBoss(){
+ tone(65,1.2,"sawtooth",.16,-30);
+ tone(48,1.5,"triangle",.12,-20,.12);
+ noiseBurst(1,.13,350);
+}
+
+function soundVictory(){
+ [392,494,587,784].forEach((f,i)=>tone(f,.65,"sine",.09,0,i*.14));
+}
+
+function soundDefeat(){
+ tone(260,.7,"triangle",.12,-180);
+ tone(180,1,"sawtooth",.09,-130,.25);
+ tone(90,1.2,"sine",.10,-45,.5);
+}
+
+/* Sound controls */
+$("soundToggle").addEventListener("click",()=>{
+ soundEnabled=!soundEnabled;
+ $("soundToggle").textContent=soundEnabled?"SOUND: ON":"SOUND: OFF";
+ if(soundEnabled){
+  initAudio();
+  if(running)startAmbience();
+ }else{
+  updateAudioVolume();
+  stopAmbience();
+ }
+});
+
+$("volume").addEventListener("input",e=>{
+ volumeLevel=Number(e.target.value)/100;
+ if(!audioCtx&&volumeLevel>0)initAudio();
+ updateAudioVolume();
+});
+
+/* --------------------------------------------------
+   GAME
+-------------------------------------------------- */
 
 const configs={
  VOLTAR:{color:0x20ed91,speed:10,damage:24},
@@ -232,6 +442,7 @@ function makeEnemy(isBoss=false){
   boss=enemies[enemies.length-1];
   $("bossHUD").style.display="block";
   showMessage("DIMENSIONAL BOSS");
+  soundBoss();
  }
 }
 
@@ -281,6 +492,7 @@ function attack(){
  lastAttack=now;
  attackAnimation=.32;
  shake=Math.max(shake,.12);
+ soundAttack();
 
  const cfg=configs[selected];
  let target=null,dist=5;
@@ -307,6 +519,7 @@ function special(){
  const cfg=configs[selected];
 
  if(selected==="VOLTAR"){
+  soundVoltar();
   player.position.z-=12;
   makeBurst(player.position,cfg.color,2.4);
   shake=.25;
@@ -316,6 +529,7 @@ function special(){
   }
   showMessage("LIGHTNING DASH!");
  }else if(selected==="NYRA"){
+  soundNyra();
   makeBurst(player.position,0x9d52ff,5);
   shake=.3;
   for(const e of [...enemies]){
@@ -324,6 +538,7 @@ function special(){
   }
   showMessage("SHADOW BLAST!");
  }else{
+  soundAegis();
   shieldUntil=performance.now()+4000;
   makeBurst(player.position,0x55bfff,2.6);
   showMessage("ENERGY SHIELD!");
@@ -335,6 +550,7 @@ function hurtEnemy(enemy,amount){
 
  enemy.hp-=amount;
  enemy.flash=.18;
+ soundHit();
 
  const away=enemy.obj.position.clone().sub(player.position);
  away.y=0;
@@ -344,17 +560,20 @@ function hurtEnemy(enemy,amount){
  shake=Math.max(shake,enemy.boss?.18:.1);
 
  if(enemy.hp<=0){
+  const defeatedPosition=enemy.obj.position.clone();
   scene.remove(enemy.obj);
   enemies=enemies.filter(e=>e!==enemy);
   if(enemy.boss){
    boss=null;
    $("bossHUD").style.display="none";
+   makeBurst(defeatedPosition,0xffa34d,3);
    finish(true);
    return;
   }
   kills++;
+  soundEnemyDown();
   $("status").textContent="Enemies defeated: "+kills;
-  makeBurst(enemy.obj.position,0xffa34d,1.8);
+  makeBurst(defeatedPosition,0xffa34d,1.8);
   if(kills===8)showMessage("THE BOSS IS COMING");
  }
 }
@@ -364,13 +583,18 @@ function damagePlayer(amount){
  health=Math.max(0,health-amount);
  $("healthFill").style.width=health+"%";
  $("damage").style.border="12px solid #ff252577";
+ soundPlayerDamage();
  shake=.25;
  setTimeout(()=>$("damage").style.border="0 solid transparent",160);
  if(health<=0)finish(false);
 }
 
 function finish(win){
+ if(!running)return;
  running=false;
+ stopAmbience();
+ if(win)soundVictory();
+ else soundDefeat();
  showMessage(win?"VICTORY! REALITY SAVED":"YOU HAVE FALLEN");
  setTimeout(()=>{
   $("menu").style.display="flex";
@@ -398,9 +622,16 @@ function update(dt){
 
  if(direction.length()>.05){
   player.rotation.y=Math.atan2(direction.x,-direction.z);
+  stepTimer+=dt;
+  if(stepTimer>.42){
+   soundFootstep();
+   stepTimer=0;
+  }
+ }else{
+  stepTimer=0;
  }
 
- // Player attack animation: both arms swing forward.
+ // Player attack animation.
  attackAnimation=Math.max(0,attackAnimation-dt);
  const swing=attackAnimation>0?Math.sin((attackAnimation/.32)*Math.PI)*1.15:0;
  player.userData.arms[0].rotation.x=-swing;
@@ -409,165 +640,4 @@ function update(dt){
 
  // Follow camera and screen shake.
  const cameraTarget=new THREE.Vector3(
-  player.position.x,player.position.y+6,player.position.z+10
- );
- camera.position.lerp(cameraTarget,.09);
- camera.lookAt(player.position.x,1.5,player.position.z-8);
-
- if(shake>0){
-  camera.position.x+=(Math.random()-.5)*shake;
-  camera.position.y+=(Math.random()-.5)*shake;
-  shake=Math.max(0,shake-dt*.8);
- }
-
- // Enemy movement, knockback and attack.
- for(const e of [...enemies]){
-  const p=e.obj.position;
-  const delta=new THREE.Vector3(
-   player.position.x-p.x,0,player.position.z-p.z
-  );
-  const d=delta.length();
-
-  if(d>1.9){
-   delta.normalize();
-   p.addScaledVector(delta,e.speed*dt);
-   e.obj.rotation.y=Math.atan2(delta.x,-delta.z);
-  }else if(performance.now()>e.attackAt){
-   e.attackAt=performance.now()+(e.boss?900:1300);
-   damagePlayer(e.boss?16:9);
-   makeBurst(player.position,0xff3030,.6);
-  }
-
-  // Knockback gradually fades.
-  p.addScaledVector(e.knock,dt);
-  e.knock.multiplyScalar(Math.max(0,1-dt*5));
-
-  // Brief red flash on impact.
-  if(e.flash>0){
-   e.flash-=dt;
-   e.obj.userData.body.emissive.setHex(0x881111);
-   e.obj.userData.body.emissiveIntensity=.9;
-  }else{
-   e.obj.userData.body.emissiveIntensity=0;
-  }
-
-  // Boss health bar.
-  if(e.boss){
-   $("bossFill").style.width=Math.max(0,e.hp/e.max*100)+"%";
-  }
- }
-
- // Update impact effects.
- for(const fx of [...effects]){
-  fx.life-=dt;
-  const progress=1-fx.life/fx.maxLife;
-  fx.group.scale.setScalar(1+progress*2.5);
-  fx.group.children.forEach(o=>{
-   if(o.material)o.material.opacity=Math.max(0,1-progress);
-  });
-  if(fx.life<=0){
-   scene.remove(fx.group);
-   effects=effects.filter(x=>x!==fx);
-  }
- }
-
- if(messageTimer>0){
-  messageTimer-=dt;
-  if(messageTimer<=0)$("message").style.display="none";
- }
-
- spawnWave();
-}
-
-function animate(){
- requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.05);
- update(dt);
- if(renderer&&scene&&camera)renderer.render(scene,camera);
-}
-
-function startGame(){
- if(!renderer)setup();
- else createPlayer();
-
- for(const e of enemies)scene.remove(e.obj);
- enemies=[];
- for(const fx of effects)scene.remove(fx.group);
- effects=[];
- kills=0;health=100;boss=null;
- shieldUntil=0;lastAttack=0;lastSpecial=0;
- $("healthFill").style.width="100%";
- $("status").textContent="Enemies defeated: 0";
- $("bossHUD").style.display="none";
- $("menu").style.display="none";
- $("hud").style.display="block";
- $("controls").style.display="block";
- $("heroName").textContent=selected;
- player.position.set(0,0,5);
- running=true;
- clock.getDelta();
- showMessage("SURVIVE THE BREACH");
- spawnWave();
-}
-
-document.querySelectorAll(".hero").forEach(b=>{
- b.addEventListener("click",()=>{
-  selected=b.dataset.hero;
-  document.querySelectorAll(".hero").forEach(x=>
-   x.classList.toggle("selected",x===b)
-  );
- });
-});
-
-$("start").addEventListener("click",startGame);
-$("attack").addEventListener("pointerdown",e=>{
- e.preventDefault();attack();
-});
-$("special").addEventListener("pointerdown",e=>{
- e.preventDefault();special();
-});
-
-window.addEventListener("keydown",e=>{
- keys[e.key.toLowerCase()]=true;
- if(e.code==="Space"){e.preventDefault();attack();}
- if(e.key.toLowerCase()==="q")special();
-});
-window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-
-let stickPointer=null;
-$("stick").addEventListener("pointerdown",e=>{
- stickPointer=e.pointerId;
- $("stick").setPointerCapture(e.pointerId);
- moveStick(e);
-});
-$("stick").addEventListener("pointermove",e=>{
- if(e.pointerId===stickPointer)moveStick(e);
-});
-function moveStick(e){
- const r=$("stick").getBoundingClientRect();
- const cx=r.left+r.width/2,cy=r.top+r.height/2;
- let dx=e.clientX-cx,dy=e.clientY-cy;
- const len=Math.hypot(dx,dy),max=40;
- if(len>max){dx=dx/len*max;dy=dy/len*max;}
- $("knob").style.transform=`translate(${dx}px,${dy}px)`;
- joy.x=dx/max;joy.y=dy/max;
-}
-function releaseStick(){
- stickPointer=null;joy.x=0;joy.y=0;
- $("knob").style.transform="translate(0,0)";
-}
-$("stick").addEventListener("pointerup",releaseStick);
-$("stick").addEventListener("pointercancel",releaseStick);
-
-window.addEventListener("resize",()=>{
- if(renderer&&camera){
-  camera.aspect=innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
- }
-});
-
-animate();
-</script>
-</body>
-</html>
+  player.position.x,player.p
