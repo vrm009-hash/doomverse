@@ -3,444 +3,214 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DOOMVERSE</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#020705;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
+body{margin:0;overflow:hidden;background:#020705;color:#e9f4ed;font-family:Arial,sans-serif}
 canvas{display:block}
-#overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;background:linear-gradient(180deg,rgba(0,0,0,.16),rgba(0,12,7,.35) 45%,rgba(0,0,0,.9))}
-.panel{width:100%;max-width:650px;margin-top:24vh}
-.kicker{font-size:11px;letter-spacing:5px;color:#75ffb6}
-h1{font-size:clamp(54px,13vw,100px);line-height:.85;letter-spacing:4px;margin:16px 0;text-shadow:0 0 35px #00ff80}
-.desc{font-size:13px;line-height:1.8;color:#c1d6ca;letter-spacing:2px}
-button{border:1px solid #8affbf;background:linear-gradient(135deg,#aaffd0,#19c77a);color:#032014;padding:17px 35px;font-weight:900;font-size:16px;letter-spacing:3px;border-radius:4px;cursor:pointer;box-shadow:0 0 30px #00ff7755}
-#start{margin-top:15px}
-#hud{position:fixed;z-index:2;inset:0;pointer-events:none;display:none}
-.top{display:flex;justify-content:space-between;padding:17px}
-.logo{color:#76ffb7;font-size:21px;font-weight:900;letter-spacing:4px}
-.stat{font-size:13px;letter-spacing:2px;margin-top:8px}
-#healthOuter{width:145px;height:7px;background:#26352d;margin-top:7px}
-#health{height:100%;width:100%;background:#5aff9e}
-#message{position:absolute;top:18%;width:100%;text-align:center;color:#a1ffc9;letter-spacing:4px;font-size:11px}
-#help{position:absolute;bottom:16px;text-align:center;width:100%;font-size:10px;letter-spacing:2px;color:#9bb5a6}
-#touch{display:none;position:fixed;z-index:4;bottom:25px;left:0;width:100%;justify-content:space-between;padding:0 18px;pointer-events:none}
-.pad{display:grid;grid-template-columns:45px 45px 45px;grid-template-rows:45px 45px 45px;gap:3px;pointer-events:auto}
-.pad button,.attack{background:#09291e;color:white;border:1px solid #72eeb0;padding:0;box-shadow:none}
-.pad button{border-radius:50%;font-size:17px}
-.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}
-.attack{width:76px;height:76px;border-radius:50%;align-self:end;font-size:11px}
-@media(pointer:coarse){#touch{display:flex}}
+#hud{position:fixed;inset:0;pointer-events:none}
+.logo{position:absolute;top:25px;left:6%;font-size:clamp(24px,4vw,42px);font-weight:900;letter-spacing:7px;color:#e7eee9;text-shadow:0 0 20px #00ff8c}
+.status{position:absolute;top:85px;left:6%;font-size:10px;letter-spacing:4px;color:#63dca1}
+.headline{position:absolute;left:6%;bottom:17%;max-width:600px}
+.headline small{color:#54e5a0;letter-spacing:5px;font-size:11px}
+h1{font-size:clamp(42px,8vw,92px);line-height:.9;margin:18px 0;font-weight:900;letter-spacing:-3px;text-shadow:0 0 30px #00a95b}
+.sub{color:#b3c9bc;letter-spacing:3px;font-size:12px}
+#enter{pointer-events:auto;margin-top:25px;padding:17px 35px;background:#087b4a;color:white;border:1px solid #63f4a9;font-weight:bold;letter-spacing:4px;font-size:13px;cursor:pointer;box-shadow:0 0 30px #00aa6655}
+#enter:hover{background:#10aa68}
+#note{position:absolute;right:6%;bottom:30px;color:#789888;font-size:10px;letter-spacing:2px}
+#message{display:none;position:absolute;inset:0;background:#020705dd;pointer-events:auto;align-items:center;justify-content:center;text-align:center}
+#message h2{font-size:clamp(32px,7vw,65px);color:#5affaa}
+#message p{color:#c1d7c9;letter-spacing:3px}
 </style>
+</head>
+<body>
+<div id="hud">
+ <div class="logo">DOOMVERSE</div>
+ <div class="status">MULTIVERSE STATUS // CRITICAL</div>
+ <div class="headline">
+  <small>EARTH-001 // DIMENSIONAL COLLAPSE</small>
+  <h1>REALITY<br>IS BREAKING.</h1>
+  <div class="sub">ONE UNIVERSE. INFINITE CONSEQUENCES.</div>
+  <button id="enter">LET'S DOOM ↗</button>
+ </div>
+ <div id="note">A NEW REALITY IS WAITING</div>
+ <div id="message"><div><h2>THE RIFT IS OPEN</h2><p>YOUR JOURNEY BEGINS.</p><button id="back">RETURN</button></div></div>
+</div>
+
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
 </script>
-</head>
-<body>
-
-<div id="hud">
- <div class="top">
-  <div><div class="logo">DOOMVERSE</div><div class="stat">HEALTH <span id="healthText">100</span>%</div><div id="healthOuter"><div id="health"></div></div></div>
-  <div style="text-align:right;font-size:11px;letter-spacing:2px">RIFT STATUS: CRITICAL<div class="stat">WAVE <span id="wave">1</span></div><div class="stat">SCORE <span id="score">0</span></div></div>
- </div>
- <div id="message">THE COLLAPSE HAS BEGUN</div>
- <div id="help">WASD / ARROWS TO MOVE • SPACE TO ATTACK</div>
-</div>
-
-<div id="touch">
- <div class="pad">
-  <button class="up" data-key="ArrowUp">▲</button>
-  <button class="left" data-key="ArrowLeft">◀</button>
-  <button class="down" data-key="ArrowDown">▼</button>
-  <button class="right" data-key="ArrowRight">▶</button>
- </div>
- <button class="attack" id="attack">ATTACK</button>
-</div>
-
-<div id="overlay">
- <div class="panel">
-  <div class="kicker">EARTH-001 • DIMENSIONAL BREACH</div>
-  <h1>DOOM<br>VERSE</h1>
-  <div class="desc">REALITY IS BREAKING<br>ONE UNIVERSE. INFINITE CONSEQUENCES.</div>
-  <button id="start">LET'S DOOM ↗</button>
-  <div class="desc" style="font-size:9px;margin-top:20px">THE RIFT KING AWAITS.</div>
- </div>
-</div>
-
 <script type="module">
-import * as THREE from "three";
+import * as THREE from 'three';
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x020705);
-scene.fog=new THREE.FogExp2(0x020705,.018);
+scene.background=new THREE.Color(0x020806);
+scene.fog=new THREE.FogExp2(0x03110b,.025);
 
-const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,150);
-camera.position.set(0,7,20);
-camera.lookAt(0,2,-6);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,300);
+camera.position.set(0,4.4,16);
+camera.lookAt(0,3,0);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.35;
+renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xaaffd1,0x10140f,2));
-const keyLight=new THREE.DirectionalLight(0xd7ffe9,3);
-keyLight.position.set(-8,15,10);
-keyLight.castShadow=true;
-scene.add(keyLight);
+scene.add(new THREE.HemisphereLight(0x9affc5,0x101a16,2));
+const key=new THREE.DirectionalLight(0xd9eee2,3.2);
+key.position.set(-5,10,8);key.castShadow=true;scene.add(key);
+const green=new THREE.PointLight(0x00ff83,65,28);
+green.position.set(0,5,-5);scene.add(green);
+const rim=new THREE.PointLight(0x6b9fff,35,25);
+rim.position.set(5,5,1);scene.add(rim);
 
-const emeraldLight=new THREE.PointLight(0x00ff83,65,35);
-emeraldLight.position.set(0,5,-13);
-scene.add(emeraldLight);
+const mat=(color,metal=0,rough=.5,emissive=0)=>new THREE.MeshStandardMaterial({
+ color,metalness:metal,roughness:rough,emissive:color,emissiveIntensity:emissive
+});
+const silver=mat(0x879b9a,.92,.23);
+const bright=mat(0xc5d2ce,.95,.18);
+const dark=mat(0x172522,.8,.32);
+const greenMat=mat(0x063c27,.35,.65);
+const cloth=mat(0x062d20,.08,.9);
+const black=mat(0x030807,.3,.35);
+const glow=mat(0x00ff87,.3,.18,.9);
 
-const floor=new THREE.Mesh(
- new THREE.PlaneGeometry(100,100),
- new THREE.MeshStandardMaterial({color:0x101a14,roughness:.9,metalness:.3})
-);
-floor.rotation.x=-Math.PI/2;
-floor.position.y=-.1;
-floor.receiveShadow=true;
-scene.add(floor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),mat(0x06100c,.5,.8));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.1;floor.receiveShadow=true;scene.add(floor);
 
-const grid=new THREE.GridHelper(90,60,0x145c3a,0x102d20);
-grid.position.y=.01;
-scene.add(grid);
-
-// RUINED CITY
-for(let i=0;i<38;i++){
- const side=i%2===0?-1:1;
- const h=4+Math.random()*13;
- const building=new THREE.Mesh(
-  new THREE.BoxGeometry(2+Math.random()*4,h,3+Math.random()*4),
-  new THREE.MeshStandardMaterial({color:0x17251e,metalness:.7,roughness:.7})
- );
- building.position.set(side*(12+Math.random()*12),h/2,-25+Math.random()*50);
- building.rotation.y=(Math.random()-.5)*.2;
- building.castShadow=true;
- scene.add(building);
+const city=new THREE.Group();scene.add(city);
+for(let i=0;i<65;i++){
+ const h=2+Math.random()*12,w=1+Math.random()*2.5;
+ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,1.5+Math.random()*2),mat(0x101d19,.65,.6));
+ b.position.set((Math.random()-.5)*55,h/2-0.1,-8-Math.random()*25);
+ city.add(b);
+ for(let j=0;j<12;j++){
+  const win=new THREE.Mesh(new THREE.BoxGeometry(.08,.16,.03),mat(0x1a8050,.3,.4,.6));
+  win.position.set(b.position.x+(Math.random()-.5)*w,b.position.y-h/2+Math.random()*h,b.position.z+.8);
+  city.add(win);
+ }
 }
 
-// GIANT DIMENSIONAL PORTAL
-const portal=new THREE.Group();
-portal.position.set(0,5,-16);
-scene.add(portal);
-
-const ring=new THREE.Mesh(
- new THREE.TorusGeometry(4,.25,18,120),
- new THREE.MeshStandardMaterial({color:0x72ffae,emissive:0x00ff75,emissiveIntensity:3,metalness:.7})
-);
-portal.add(ring);
-
-const ring2=new THREE.Mesh(
- new THREE.TorusGeometry(3.45,.09,12,100),
- new THREE.MeshBasicMaterial({color:0xb1ffda})
-);
-portal.add(ring2);
-
-const core=new THREE.Mesh(
- new THREE.CircleGeometry(3.4,80),
- new THREE.MeshBasicMaterial({color:0x063c28,transparent:true,opacity:.85})
-);
-portal.add(core);
-
-// RIFT KING - ORIGINAL 3D VILLAIN
-const king=new THREE.Group();
-king.position.set(0,0,-8);
-scene.add(king);
-
-const armour=new THREE.MeshStandardMaterial({
- color:0x263b32,metalness:.92,roughness:.22
-});
-const darkArmour=new THREE.MeshStandardMaterial({
- color:0x101914,metalness:.85,roughness:.3
-});
-const emerald=new THREE.MeshStandardMaterial({
- color:0x00ff82,emissive:0x00ff66,emissiveIntensity:3
-});
-const silver=new THREE.MeshStandardMaterial({
- color:0x9aa9a1,metalness:1,roughness:.18
-});
-
-function part(parent,geometry,material,x,y,z,sx=1,sy=1,sz=1){
- const m=new THREE.Mesh(geometry,material);
- m.position.set(x,y,z);
- m.scale.set(sx,sy,sz);
- m.castShadow=true;
- m.receiveShadow=true;
- parent.add(m);
- return m;
+// Dimensional rift
+const portal=new THREE.Group();portal.position.set(0,5,-8);scene.add(portal);
+const ringMat=new THREE.MeshStandardMaterial({color:0x13ed8a,metalness:.75,roughness:.2,emissive:0x00ff73,emissiveIntensity:2});
+for(let i=0;i<4;i++){
+ const r=new THREE.Mesh(new THREE.TorusGeometry(3.1+i*.28,.045+i*.018,12,120),ringMat);
+ r.scale.y=1.45;r.rotation.z=(i%2)*.16;portal.add(r);
 }
+const core=new THREE.Mesh(new THREE.CircleGeometry(3.05,64),new THREE.MeshBasicMaterial({color:0x063d2a,transparent:true,opacity:.65}));
+core.scale.y=1.45;portal.add(core);
 
-// Cape flowing behind him
-const cape=part(king,new THREE.ConeGeometry(1.55,4.1,5),darkArmour,0,2.4,.65,1.2,1, .28);
-cape.rotation.x=-.1;
+// Rift King — original procedural 3D character
+const boss=new THREE.Group();boss.position.set(0,0,0);scene.add(boss);
 
-// Torso
-part(king,new THREE.BoxGeometry(2.15,2.35,.85),armour,0,3.1,0);
-part(king,new THREE.BoxGeometry(1.5,1.1,.12),darkArmour,0,3.25,-.48);
+function part(parent,geo,material,pos,rot=[0,0,0],scale=[1,1,1]){
+ const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.rotation.set(...rot);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+const sphere=new THREE.SphereGeometry(1,32,24);
+const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
 
-// Chest reactor
-part(king,new THREE.OctahedronGeometry(.48,1),emerald,0,3.35,-.65,.8,1.2,.5);
-
-// Shoulder armour
-for(const s of [-1,1]){
- const shoulder=part(king,new THREE.IcosahedronGeometry(.8,1),silver,s*1.35,4.05,0,1.2,.85,1);
- shoulder.rotation.z=s*.2;
-
- // Arms
- part(king,new THREE.CylinderGeometry(.34,.45,1.65,8),armour,s*1.48,2.9,0);
- part(king,new THREE.SphereGeometry(.4,12,12),darkArmour,s*1.48,2.05,0);
+// Cloak silhouette and shoulder mantle
+part(boss,new THREE.ConeGeometry(1.65,4.7,8,1,true),cloth,[0,3.35,-.48],[0,0,0],[1,1,.48]);
+part(boss,new THREE.SphereGeometry(1,32,20),greenMat,[0,5.15,-.35],[0,0,0],[1.55,.42,.58]);
+for(let s of [-1,1]){
+ part(boss,sphere,bright,[s*.9,5.15,0],[0,0,s*.18],[.72,.46,.68]);
+ part(boss,box(.9,.65,.95),silver,[s*.94,4.8,0],[0,0,s*-.15]);
+ // Upper arms
+ part(boss,sphere,silver,[s*.95,4.15,0],[0,0,s*-.12],[.38,.75,.4]);
+ part(boss,box(.65,.65,.62),bright,[s*1.05,3.75,0],[0,0,s*-.15]);
  // Gauntlets
- part(king,new THREE.BoxGeometry(.68,.65,.65),silver,s*1.48,2.1,-.08);
-}
-
-// Legs
-for(const s of [-1,1]){
- part(king,new THREE.BoxGeometry(.72,1.55,.8),darkArmour,s*.53,1.05,0);
- part(king,new THREE.BoxGeometry(.85,.35,1.1),silver,s*.53,.25,-.12);
-}
-
-// Helmet
-part(king,new THREE.SphereGeometry(.83,24,20),silver,0,5.05,-.05,1,1.15,.9);
-part(king,new THREE.BoxGeometry(1.05,.72,.22),darkArmour,0,4.9,-.78);
-
-// Face mask
-part(king,new THREE.BoxGeometry(.95,.88,.18),armour,0,4.95,-.85);
-
-// Glowing eyes
-for(const s of [-1,1]){
- const eye=part(king,new THREE.BoxGeometry(.27,.12,.1),emerald,s*.28,5.12,-.97);
- eye.rotation.z=s*.15;
-}
-
-// Helmet crown spikes
-for(const s of [-1,1]){
- const spike=part(king,new THREE.ConeGeometry(.2,1.15,5),silver,s*.57,5.95,0);
- spike.rotation.z=s*.35;
-}
-
-// Helmet centre crest
-part(king,new THREE.ConeGeometry(.23,.8,5),emerald,0,6.05,-.1);
-
-// Shoulder energy strips
-for(const s of [-1,1]){
- part(king,new THREE.BoxGeometry(.09,1.1,.09),emerald,s*1.65,3.8,-.47);
-}
-
-// Give him a dramatic green aura
-const kingLight=new THREE.PointLight(0x00ff80,14,12);
-kingLight.position.set(0,4,-1);
-king.add(kingLight);
-
-// PARTICLES
-const particleGeometry=new THREE.BufferGeometry();
-const positions=new Float32Array(1100*3);
-for(let i=0;i<1100;i++){
- positions[i*3]=(Math.random()-.5)*65;
- positions[i*3+1]=Math.random()*18;
- positions[i*3+2]=(Math.random()-.5)*70;
-}
-particleGeometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
-const particles=new THREE.Points(
- particleGeometry,
- new THREE.PointsMaterial({color:0x75ffb3,size:.075,transparent:true,opacity:.8})
-);
-scene.add(particles);
-
-// PLAYER
-const player=new THREE.Group();
-const playerBody=new THREE.Mesh(
- new THREE.CapsuleGeometry(.42,.75,5,10),
- new THREE.MeshStandardMaterial({color:0x9affca,metalness:.75,roughness:.25,emissive:0x07552f})
-);
-playerBody.position.y=.85;
-player.add(playerBody);
-const playerCore=part(player,new THREE.SphereGeometry(.23,12,12),emerald,0,1.1,-.35);
-const playerLight=new THREE.PointLight(0x00ff88,4,5);
-playerLight.position.y=1.5;
-player.add(playerLight);
-player.position.set(0,0,5);
-scene.add(player);
-
-// GAME STATE
-const keys={};
-let playing=false,health=100,score=0,wave=1,spawn=0,cooldown=0;
-let enemies=[],shots=[];
-const clock=new THREE.Clock();
-
-addEventListener("keydown",e=>{
- keys[e.code]=true;
- if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();
-});
-addEventListener("keyup",e=>keys[e.code]=false);
-
-document.querySelectorAll("[data-key]").forEach(b=>{
- const k=b.dataset.key;
- b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true});
- ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
-});
-document.getElementById("attack").addEventListener("pointerdown",()=>keys.Space=true);
-["pointerup","pointerleave","pointercancel"].forEach(ev=>document.getElementById("attack").addEventListener(ev,()=>keys.Space=false));
-
-function spawnEnemy(){
- const e=new THREE.Group();
- const mat=new THREE.MeshStandardMaterial({color:0x54172d,emissive:0x9e063b,emissiveIntensity:1.5});
- const monster=new THREE.Mesh(new THREE.IcosahedronGeometry(.7,1),mat);
- monster.position.y=.8;
- e.add(monster);
- for(const s of [-1,1]){
-  part(e,new THREE.SphereGeometry(.1,8,8),new THREE.MeshBasicMaterial({color:0xff315f}),s*.23,1.05,-.5);
+ part(boss,sphere,dark,[s*1.08,3.25,.02],[0,0,s*-.1],[.32,.5,.34]);
+ part(boss,sphere,silver,[s*1.08,2.95,.12],[0,0,0],[.35,.22,.34]);
+ // Legs
+ part(boss,sphere,dark,[s*.43,1.55,0],[0,0,s*-.04],[.38,.9,.43]);
+ part(boss,box(.7,.75,.8),silver,[s*.43,.85,.06]);
+ part(boss,box(.76,.28,1.05),bright,[s*.43,.3,.15]);
+ // Armour ribs and rivets
+ for(let j=0;j<4;j++){
+  part(boss,box(.1,.09,.12),bright,[s*(.92+j*.04),4.65-j*.18,.34]);
  }
- const a=Math.random()*Math.PI*2;
- e.position.set(Math.cos(a)*14,0,Math.sin(a)*14);
- e.userData={hp:2,speed:1.4+Math.random()};
- scene.add(e);
- enemies.push(e);
+}
+// Chest breastplate
+part(boss,sphere,silver,[0,4.05,.05],[0,0,0],[.88,1.08,.48]);
+part(boss,box(.52,.92,.18),bright,[0,4.05,.49]);
+part(boss,new THREE.ConeGeometry(.22,.45,6),dark,[0,4.45,.61],[0,0,Math.PI]);
+part(boss,box(.16,.85,.13),dark,[0,4.02,.62]);
+part(boss,sphere,glow,[0,4.02,.72],[0,0,0],[.13,.22,.08]);
+
+// Neck and masked head
+part(boss,new THREE.CylinderGeometry(.28,.34,.48,12),dark,[0,5.08,0]);
+part(boss,sphere,dark,[0,5.75,.05],[0,0,0],[.58,.72,.5]);
+part(boss,sphere,bright,[0,5.73,.37],[0,0,0],[.52,.66,.24]);
+// Brow and faceplate
+part(boss,box(.88,.18,.24),silver,[0,6.08,.48]);
+part(boss,box(.72,.48,.15),bright,[0,5.69,.56]);
+part(boss,new THREE.ConeGeometry(.12,.36,4),silver,[0,5.76,.7],[Math.PI/2,0,0]);
+// Mask mouth grille
+for(let i=-2;i<=2;i++){
+ part(boss,box(.045,.18,.035),dark,[i*.105,5.48,.72]);
+}
+for(let s of [-1,1]){
+ const eye=part(boss,box(.2,.07,.06),glow,[s*.23,5.91,.59],[0,0,s*-.15]);
+ eye.material=glow;
+}
+// Hood framing
+const hood=part(boss,new THREE.TorusGeometry(.65,.19,12,48),greenMat,[0,6.05,-.02],[Math.PI/2,0,0],[1,1.15,.8]);
+part(boss,new THREE.ConeGeometry(.62,.9,8),cloth,[0,6.65,-.25],[0,0,0],[1,1,.8]);
+
+// Belt and engraved plates
+part(boss,box(1.25,.22,.55),dark,[0,2.75,.02]);
+part(boss,box(.34,.34,.12),bright,[0,2.75,.32]);
+for(let i=-2;i<=2;i++){
+ part(boss,box(.08,.42,.08),bright,[i*.24,4.12,.52],[0,0,i*.04]);
 }
 
-function shoot(){
- if(!enemies.length)return;
- let target=enemies[0],best=Infinity;
- for(const e of enemies){
-  const d=player.position.distanceTo(e.position);
-  if(d<best){best=d;target=e}
- }
- const dir=new THREE.Vector3().subVectors(target.position,player.position).normalize();
- const orb=new THREE.Mesh(new THREE.SphereGeometry(.17,10,10),new THREE.MeshBasicMaterial({color:0x9affc8}));
- orb.position.copy(player.position).add(new THREE.Vector3(0,1,0));
- scene.add(orb);
- shots.push({mesh:orb,dir,life:2});
+// Floating dust and sparks
+const count=900,positions=new Float32Array(count*3);
+for(let i=0;i<count;i++){
+ positions[i*3]=(Math.random()-.5)*28;
+ positions[i*3+1]=Math.random()*14;
+ positions[i*3+2]=(Math.random()-.5)*24-3;
 }
+const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0x63ffac,size:.035,transparent:true,opacity:.8}));
+scene.add(dust);
 
-function update(dt){
- if(!playing)return;
- let x=0,z=0;
- if(keys.KeyW||keys.ArrowUp)z--;
- if(keys.KeyS||keys.ArrowDown)z++;
- if(keys.KeyA||keys.ArrowLeft)x--;
- if(keys.KeyD||keys.ArrowRight)x++;
- const move=new THREE.Vector3(x,0,z);
- if(move.length()>0){
-  move.normalize();
-  player.position.addScaledVector(move,7*dt);
-  player.rotation.y=Math.atan2(-move.x,-move.z);
- }
- player.position.x=THREE.MathUtils.clamp(player.position.x,-11,11);
- player.position.z=THREE.MathUtils.clamp(player.position.z,-10,12);
+// Ground shadow ring
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(2,48),new THREE.MeshBasicMaterial({color:0x00a85d,transparent:true,opacity:.14}));
+shadow.rotation.x=-Math.PI/2;shadow.position.y=.01;shadow.scale.set(1.5,.55,1);scene.add(shadow);
 
- cooldown-=dt;
- if((keys.Space||keys.KeyJ)&&cooldown<=0){shoot();cooldown=.35}
-
- spawn-=dt;
- if(spawn<=0&&enemies.length<Math.min(4+wave,12)){
-  spawnEnemy();
-  spawn=Math.max(.5,1.5-wave*.06);
- }
-
- for(let i=enemies.length-1;i>=0;i--){
-  const e=enemies[i];
-  const d=new THREE.Vector3().subVectors(player.position,e.position);
-  const dist=d.length();
-  if(dist>1.35){
-   d.normalize();
-   e.position.addScaledVector(d,e.userData.speed*dt);
-  }else{
-   e.userData.timer=(e.userData.timer||0)-dt;
-   if(e.userData.timer<=0){
-    health=Math.max(0,health-8);
-    e.userData.timer=.8;
-    document.getElementById("health").style.width=health+"%";
-    document.getElementById("healthText").textContent=health;
-   }
-  }
- }
- for(let i=shots.length-1;i>=0;i--){
-  const s=shots[i];
-  s.mesh.position.addScaledVector(s.dir,19*dt);
-  s.life-=dt;
-  let hit=false;
-  for(let j=enemies.length-1;j>=0;j--){
-   if(s.mesh.position.distanceTo(enemies[j].position.clone().add(new THREE.Vector3(0,.8,0)))<.9){
-    enemies[j].userData.hp--;
-    scene.remove(s.mesh);
-    shots.splice(i,1);
-    hit=true;
-    if(enemies[j].userData.hp<=0){
-     scene.remove(enemies[j]);
-     enemies.splice(j,1);
-     score+=100;
-     document.getElementById("score").textContent=score;
-    }
-    break;
-   }
-  }
-  if(!hit&&s.life<=0){scene.remove(s.mesh);shots.splice(i,1)}
- }
-
- if(score>=wave*500){
-  wave++;
-  document.getElementById("wave").textContent=wave;
-  document.getElementById("message").textContent="RIFT SURGE • WAVE "+wave;
- }
- if(health<=0)gameOver();
-
- const target=new THREE.Vector3(player.position.x,13,player.position.z+17);
- camera.position.lerp(target,Math.min(1,dt*3));
- camera.lookAt(player.position.x,0,player.position.z-2);
-}
-
-function gameOver(){
- playing=false;
- document.getElementById("overlay").style.display="flex";
- document.querySelector(".kicker").textContent="EARTH-001 • SIGNAL LOST";
- document.querySelector("h1").innerHTML="GAME<br>OVER";
- document.querySelector(".desc").innerHTML="THE RIFT HAS CONSUMED YOU.<br>FINAL SCORE: "+score;
- document.getElementById("start").textContent="TRY AGAIN ↗";
- document.getElementById("hud").style.display="none";
-}
-
-function startGame(){
- enemies.forEach(e=>scene.remove(e));
- shots.forEach(s=>scene.remove(s.mesh));
- enemies=[];shots=[];
- health=100;score=0;wave=1;spawn=0;cooldown=0;
- player.position.set(0,0,5);
- document.getElementById("health").style.width="100%";
- document.getElementById("healthText").textContent="100";
- document.getElementById("score").textContent="0";
- document.getElementById("wave").textContent="1";
- document.getElementById("hud").style.display="block";
- document.getElementById("overlay").style.display="none";
- camera.position.set(0,13,22);
- playing=true;
- clock.getDelta();
-}
-
-document.getElementById("start").addEventListener("click",startGame);
-
+let t=0;
 function animate(){
- requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
- particles.rotation.y+=dt*.012;
- ring.rotation.y+=dt*.35;
- ring2.rotation.z-=dt*.5;
- king.rotation.y=Math.sin(performance.now()*.0004)*.09;
- king.position.y=Math.sin(performance.now()*.001)*.06;
- kingLight.intensity=12+Math.sin(performance.now()*.003)*4;
- update(dt);
+ requestAnimationFrame(animate);t+=.01;
+ boss.position.y=Math.sin(t*1.4)*.09;
+ boss.rotation.y=Math.sin(t*.35)*.1;
+ portal.rotation.z=Math.sin(t*.2)*.06;
+ portal.children.forEach((r,i)=>{if(i<4)r.rotation.z+=.001*(i%2?1:-1)});
+ green.intensity=60+Math.sin(t*2)*12;
+ dust.rotation.y=t*.012;
+ camera.position.x=Math.sin(t*.18)*.35;
+ camera.lookAt(0,3.1,0);
  renderer.render(scene,camera);
 }
 animate();
 
-addEventListener("resize",()=>{
+document.getElementById('enter').onclick=()=>{
+ document.getElementById('message').style.display='flex';
+};
+document.getElementById('back').onclick=()=>{
+ document.getElementById('message').style.display='none';
+};
+addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 });
 </script>
 </body>
